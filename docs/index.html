@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en" data-color-mode="dark" data-dark-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>gh-actions-retry-bot — Automatically Retry Failed GitHub Actions Workflows</title>
+  <meta name="description" content="An Azure Function that automatically retries failed GitHub Actions workflows up to 3 times using webhook events, HMAC signature verification, and Azure Table Storage tracking.">
+  <link rel="stylesheet" href="https://unpkg.com/@primer/css@latest/dist/primer.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="color-bg-default color-fg-default">
+
+  <!-- Hero / Header -->
+  <header class="hero py-6 py-md-8">
+    <div class="container-lg p-responsive">
+      <div class="d-flex flex-items-center mb-3">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="32" height="32" class="mr-2" fill="#58a6ff">
+          <path d="M1.705 8.005a.75.75 0 0 1 .834.656 5.5 5.5 0 0 0 9.592 2.97l-1.204-1.204a.25.25 0 0 1 .177-.427h3.646a.25.25 0 0 1 .25.25v3.646a.25.25 0 0 1-.427.177l-1.101-1.101A7.002 7.002 0 0 1 1.049 8.84a.75.75 0 0 1 .656-.834ZM8 2.5a5.487 5.487 0 0 0-4.131 1.869l1.204 1.204A.25.25 0 0 1 4.896 6H1.25A.25.25 0 0 1 1 5.75V2.104a.25.25 0 0 1 .427-.177l1.101 1.101A7.002 7.002 0 0 1 14.95 7.16a.75.75 0 0 1-1.49.178A5.5 5.5 0 0 0 8 2.5Z"/>
+        </svg>
+        <h1 class="f1 color-fg-default lh-condensed">gh-actions-retry-bot</h1>
+      </div>
+      <p class="f3 color-fg-muted mb-4">Automatically retry failed GitHub Actions workflows</p>
+      <p class="f5 color-fg-muted col-md-8 mb-4">
+        An Azure Function that listens for GitHub webhook events and automatically re-runs failed workflow jobs — up to 3 times — with HMAC-SHA256 signature verification and Azure Table Storage tracking.
+      </p>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="https://github.com/htekdev/gh-actions-retry-bot" class="btn btn-primary btn-large">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" class="mr-1">
+            <path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/>
+          </svg>
+          View on GitHub
+        </a>
+        <a href="#setup" class="btn btn-large">Get Started</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- How it Works -->
+    <section id="how-it-works" class="py-6 color-bg-subtle">
+      <div class="container-lg p-responsive">
+        <h2 class="f2 mb-2">How it Works</h2>
+        <p class="f5 color-fg-muted mb-4">When a GitHub Actions workflow fails, the bot intercepts the event and decides whether to retry.</p>
+
+        <div class="d-md-flex flex-items-center flex-justify-center text-center">
+
+          <div class="flow-step p-3 rounded-2 color-bg-default border color-border-default col-md-2 mx-auto mx-md-0">
+            <div class="f5 color-fg-accent mb-1">①</div>
+            <p class="f6 text-bold mb-1">Workflow Fails</p>
+            <p class="f6 color-fg-muted">GitHub sends a <code>workflow_run</code> webhook event</p>
+          </div>
+
+          <div class="flow-arrow flow-arrow-vertical d-md-none">↓</div>
+          <div class="flow-arrow-horizontal">→</div>
+
+          <div class="flow-step p-3 rounded-2 color-bg-default border color-border-default col-md-2 mx-auto mx-md-0">
+            <div class="f5 color-fg-accent mb-1">②</div>
+            <p class="f6 text-bold mb-1">Azure Function</p>
+            <p class="f6 color-fg-muted">Receives and processes the webhook payload</p>
+          </div>
+
+          <div class="flow-arrow flow-arrow-vertical d-md-none">↓</div>
+          <div class="flow-arrow-horizontal">→</div>
+
+          <div class="flow-step p-3 rounded-2 color-bg-default border color-border-default col-md-2 mx-auto mx-md-0">
+            <div class="f5 color-fg-accent mb-1">③</div>
+            <p class="f6 text-bold mb-1">Signature Check</p>
+            <p class="f6 color-fg-muted">Verifies HMAC-SHA256 webhook signature</p>
+          </div>
+
+          <div class="flow-arrow flow-arrow-vertical d-md-none">↓</div>
+          <div class="flow-arrow-horizontal">→</div>
+
+          <div class="flow-step p-3 rounded-2 color-bg-default border color-border-default col-md-2 mx-auto mx-md-0">
+            <div class="f5 color-fg-accent mb-1">④</div>
+            <p class="f6 text-bold mb-1">Retry Count</p>
+            <p class="f6 color-fg-muted">Checks Azure Table Storage for attempt count</p>
+          </div>
+
+          <div class="flow-arrow flow-arrow-vertical d-md-none">↓</div>
+          <div class="flow-arrow-horizontal">→</div>
+
+          <div class="flow-step p-3 rounded-2 color-bg-default border color-border-default col-md-2 mx-auto mx-md-0">
+            <div class="f5 color-fg-accent mb-1">⑤</div>
+            <p class="f6 text-bold mb-1">Re-run Jobs</p>
+            <p class="f6 color-fg-muted">Calls GitHub REST API via Octokit to re-run failed jobs</p>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section id="features" class="py-6">
+      <div class="container-lg p-responsive">
+        <h2 class="f2 mb-2">Features</h2>
+        <p class="f5 color-fg-muted mb-4">Everything you need for reliable CI/CD pipeline recovery.</p>
+
+        <div class="d-flex flex-wrap" style="gap: 1rem;">
+
+          <div class="feature-card col-12 col-md-5 col-lg-3 flex-auto p-4 rounded-2 border color-border-default color-bg-subtle">
+            <div class="f3 mb-2">🔄</div>
+            <h3 class="f4 mb-1">Automatic Retries</h3>
+            <p class="f6 color-fg-muted">Failed workflows are automatically re-run without any manual intervention.</p>
+          </div>
+
+          <div class="feature-card col-12 col-md-5 col-lg-3 flex-auto p-4 rounded-2 border color-border-default color-bg-subtle">
+            <div class="f3 mb-2">⚙️</div>
+            <h3 class="f4 mb-1">Configurable Max Retries</h3>
+            <p class="f6 color-fg-muted">Set the maximum number of retry attempts (default: 3) via environment variables.</p>
+          </div>
+
+          <div class="feature-card col-12 col-md-5 col-lg-3 flex-auto p-4 rounded-2 border color-border-default color-bg-subtle">
+            <div class="f3 mb-2">🔐</div>
+            <h3 class="f4 mb-1">Webhook Signature Verification</h3>
+            <p class="f6 color-fg-muted">HMAC-SHA256 signature verification ensures only legitimate GitHub events are processed.</p>
+          </div>
+
+          <div class="feature-card col-12 col-md-5 col-lg-3 flex-auto p-4 rounded-2 border color-border-default color-bg-subtle">
+            <div class="f3 mb-2">📊</div>
+            <h3 class="f4 mb-1">Azure Table Storage</h3>
+            <p class="f6 color-fg-muted">Retry counts are tracked in Azure Table Storage for persistence across invocations.</p>
+          </div>
+
+          <div class="feature-card col-12 col-md-5 col-lg-3 flex-auto p-4 rounded-2 border color-border-default color-bg-subtle">
+            <div class="f3 mb-2">🟦</div>
+            <h3 class="f4 mb-1">TypeScript</h3>
+            <p class="f6 color-fg-muted">Written in TypeScript with full type safety and modern async/await patterns.</p>
+          </div>
+
+          <div class="feature-card col-12 col-md-5 col-lg-3 flex-auto p-4 rounded-2 border color-border-default color-bg-subtle">
+            <div class="f3 mb-2">🌐</div>
+            <h3 class="f4 mb-1">Open Source</h3>
+            <p class="f6 color-fg-muted">MIT licensed. Fork it, extend it, and contribute back to the community.</p>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- Setup Guide -->
+    <section id="setup" class="py-6 color-bg-subtle">
+      <div class="container-lg p-responsive">
+        <h2 class="f2 mb-2">Setup Guide</h2>
+        <p class="f5 color-fg-muted mb-4">Get up and running in four steps.</p>
+
+        <div class="col-lg-8">
+
+          <div class="d-flex mb-4">
+            <div class="step-number color-bg-accent-emphasis color-fg-on-emphasis mr-3 mt-1">1</div>
+            <div>
+              <h3 class="f4 mb-1">Deploy the Azure Function</h3>
+              <p class="f5 color-fg-muted mb-2">Clone the repository and deploy to Azure Functions using the Azure CLI or VS Code Azure extension.</p>
+              <div class="rounded-2 color-bg-default border color-border-default p-3">
+                <pre class="f6 color-fg-default"><code>git clone https://github.com/htekdev/gh-actions-retry-bot.git
+cd gh-actions-retry-bot
+npm install
+func azure functionapp publish &lt;your-function-app-name&gt;</code></pre>
+              </div>
+            </div>
+          </div>
+
+          <div class="d-flex mb-4">
+            <div class="step-number color-bg-accent-emphasis color-fg-on-emphasis mr-3 mt-1">2</div>
+            <div>
+              <h3 class="f4 mb-1">Configure the GitHub Webhook</h3>
+              <p class="f5 color-fg-muted mb-2">In your GitHub repository, go to <strong>Settings → Webhooks → Add webhook</strong> and configure:</p>
+              <ul class="f5 color-fg-muted">
+                <li><strong>Payload URL:</strong> <code>https://&lt;your-function-app&gt;.azurewebsites.net/api/retrybot</code></li>
+                <li><strong>Content type:</strong> <code>application/json</code></li>
+                <li><strong>Secret:</strong> Your chosen webhook secret</li>
+                <li><strong>Events:</strong> Select <em>Workflow runs</em></li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="d-flex mb-4">
+            <div class="step-number color-bg-accent-emphasis color-fg-on-emphasis mr-3 mt-1">3</div>
+            <div>
+              <h3 class="f4 mb-1">Set Environment Variables</h3>
+              <p class="f5 color-fg-muted mb-2">Configure the required environment variables in your Azure Function App settings. See the <a href="#configuration" class="Link">Configuration</a> section below for details.</p>
+              <div class="rounded-2 color-bg-default border color-border-default p-3">
+                <pre class="f6 color-fg-default"><code>az functionapp config appsettings set \
+  --name &lt;your-function-app-name&gt; \
+  --resource-group &lt;your-resource-group&gt; \
+  --settings \
+    GITHUB_TOKEN="ghp_xxxxxxxxxxxx" \
+    GITHUB_WEBHOOK_SECRET="your-webhook-secret" \
+    MAX_RETRIES="3"</code></pre>
+              </div>
+            </div>
+          </div>
+
+          <div class="d-flex mb-4">
+            <div class="step-number color-bg-accent-emphasis color-fg-on-emphasis mr-3 mt-1">4</div>
+            <div>
+              <h3 class="f4 mb-1">Test with a Failing Workflow</h3>
+              <p class="f5 color-fg-muted">Push a commit that causes a workflow to fail. The bot will automatically detect the failure and trigger a retry. Check your Azure Function logs and the GitHub Actions tab to verify.</p>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- Configuration -->
+    <section id="configuration" class="py-6">
+      <div class="container-lg p-responsive">
+        <h2 class="f2 mb-2">Configuration</h2>
+        <p class="f5 color-fg-muted mb-4">Environment variables used by the Azure Function.</p>
+
+        <div class="col-lg-10 overflow-auto">
+          <table class="env-table width-full">
+            <thead>
+              <tr class="color-bg-subtle">
+                <th class="p-3 text-left f6 text-bold color-fg-default border color-border-default">Variable</th>
+                <th class="p-3 text-left f6 text-bold color-fg-default border color-border-default">Required</th>
+                <th class="p-3 text-left f6 text-bold color-fg-default border color-border-default">Description</th>
+                <th class="p-3 text-left f6 text-bold color-fg-default border color-border-default">Example</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="p-3 border color-border-default f6"><code>GITHUB_TOKEN</code></td>
+                <td class="p-3 border color-border-default f6">Yes</td>
+                <td class="p-3 border color-border-default f6 color-fg-muted">Personal access token or GitHub App token with <code>actions:write</code> permission to re-run workflows.</td>
+                <td class="p-3 border color-border-default f6"><code>ghp_xxxxxxxxxxxx</code></td>
+              </tr>
+              <tr>
+                <td class="p-3 border color-border-default f6"><code>GITHUB_WEBHOOK_SECRET</code></td>
+                <td class="p-3 border color-border-default f6">Yes</td>
+                <td class="p-3 border color-border-default f6 color-fg-muted">Shared secret used for HMAC-SHA256 webhook signature verification.</td>
+                <td class="p-3 border color-border-default f6"><code>my-s3cret-key</code></td>
+              </tr>
+              <tr>
+                <td class="p-3 border color-border-default f6"><code>AZURE_STORAGE_CONNECTION_STRING</code></td>
+                <td class="p-3 border color-border-default f6">Yes</td>
+                <td class="p-3 border color-border-default f6 color-fg-muted">Connection string for Azure Table Storage used to track retry counts per workflow run.</td>
+                <td class="p-3 border color-border-default f6"><code>DefaultEndpointsProtocol=https;...</code></td>
+              </tr>
+              <tr>
+                <td class="p-3 border color-border-default f6"><code>MAX_RETRIES</code></td>
+                <td class="p-3 border color-border-default f6">No</td>
+                <td class="p-3 border color-border-default f6 color-fg-muted">Maximum number of retry attempts per workflow run. Defaults to <code>3</code> if not set.</td>
+                <td class="p-3 border color-border-default f6"><code>3</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Architecture -->
+    <section id="architecture" class="py-6 color-bg-subtle">
+      <div class="container-lg p-responsive">
+        <h2 class="f2 mb-2">Architecture</h2>
+        <p class="f5 color-fg-muted mb-4">End-to-end data flow from webhook to re-run.</p>
+
+        <div class="col-lg-10 rounded-2 color-bg-default border color-border-default p-4 overflow-auto">
+          <div class="arch-diagram f6 color-fg-default">
+┌─────────────────┐         ┌──────────────────────────────────────────────┐
+│   GitHub Repo   │         │            Azure Function App               │
+│                 │         │                                              │
+│  Workflow fails ├────────►│  ┌──────────────────────┐                   │
+│  (workflow_run  │ webhook │  │  HTTP Trigger         │                   │
+│   completed)    │  POST   │  │                       │                   │
+└─────────────────┘         │  │  1. Parse payload     │                   │
+                            │  │  2. Verify HMAC sig   │                   │
+                            │  │  3. Check conclusion  │                   │
+                            │  └──────────┬───────────┘                   │
+                            │             │                                │
+                            │             ▼                                │
+                            │  ┌──────────────────────┐                   │
+                            │  │  Azure Table Storage  │                   │
+                            │  │                       │                   │
+                            │  │  Lookup retry count   │                   │
+                            │  │  for this workflow    │                   │
+                            │  │  run ID               │                   │
+                            │  └──────────┬───────────┘                   │
+                            │             │                                │
+                            │             ▼                                │
+                            │  ┌──────────────────────┐                   │
+                            │  │  Decision             │                   │
+                            │  │                       │                   │
+                            │  │  retries &lt; MAX?       │                   │
+                            │  │  YES → re-run jobs    │                   │
+                            │  │  NO  → skip, log      │                   │
+                            │  └──────────┬───────────┘                   │
+                            │             │                                │
+                            └─────────────┼────────────────────────────────┘
+                                          │
+                                          ▼
+                            ┌──────────────────────┐
+                            │  GitHub REST API      │
+                            │  (Octokit)            │
+                            │                       │
+                            │  POST /repos/{owner}/ │
+                            │  {repo}/actions/runs/ │
+                            │  {run_id}/rerun-      │
+                            │  failed-jobs          │
+                            └──────────────────────┘</div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="py-6 border-top color-border-default">
+    <div class="container-lg p-responsive">
+      <div class="d-md-flex flex-justify-between flex-items-center">
+        <div class="mb-3 mb-md-0">
+          <p class="f5 text-bold color-fg-default mb-1">gh-actions-retry-bot</p>
+          <p class="f6 color-fg-muted">Built with TypeScript, Azure Functions, and Octokit.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-3">
+          <a href="https://github.com/htekdev/gh-actions-retry-bot" class="Link f6">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" class="mr-1" style="vertical-align: text-bottom;">
+              <path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/>
+            </svg>
+            GitHub Repository
+          </a>
+          <a href="https://github.com/htekdev/gh-actions-retry-bot/blob/main/LICENSE" class="Link f6">MIT License</a>
+        </div>
+      </div>
+      <p class="f6 color-fg-muted mt-4">&copy; 2025 htekdev. Released under the MIT License.</p>
+    </div>
+  </footer>
+
+</body>
+</html>

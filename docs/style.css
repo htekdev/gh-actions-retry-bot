@@ -1,0 +1,68 @@
+/* gh-actions-retry-bot docs — custom styles (Primer handles 95%+) */
+
+.hero {
+  background: linear-gradient(135deg, #0d1117 0%, #161b22 50%, #1c2431 100%);
+  border-bottom: 1px solid #30363d;
+}
+
+.flow-step {
+  position: relative;
+}
+
+.flow-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #58a6ff;
+  font-size: 1.5rem;
+  padding: 0.25rem 0;
+}
+
+.flow-arrow-horizontal {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .flow-arrow-vertical {
+    display: none;
+  }
+  .flow-arrow-horizontal {
+    display: flex;
+    align-items: center;
+    color: #58a6ff;
+    font-size: 1.5rem;
+    padding: 0 0.25rem;
+  }
+}
+
+.env-table th {
+  background-color: #161b22;
+}
+
+.feature-card {
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.feature-card:hover {
+  border-color: #58a6ff !important;
+  box-shadow: 0 3px 12px rgba(88, 166, 255, 0.1);
+}
+
+.step-number {
+  width: 2rem;
+  height: 2rem;
+  min-width: 2rem;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+.arch-diagram {
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  line-height: 1.6;
+  white-space: pre;
+  overflow-x: auto;
+}
